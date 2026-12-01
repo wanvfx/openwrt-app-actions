@@ -70,7 +70,7 @@ jobs:
           sudo rm -rf /swapfile /usr/share/dotnet /usr/local/lib/android /opt/ghc
           sudo find /etc/apt/sources.list.d ! -name 'ubuntu.sources' -type f -exec rm -f {} +
           sudo -E apt-get -qq update
-          sudo -E apt-get -qq install build-essential asciidoc binutils bzip2 gawk gettext git libncurses5-dev libz-dev patch unzip zlib1g-dev libc6-dev-i386 subversion flex uglifyjs gcc-multilib g++-multilib p7zip p7zip-full msmtp libssl-dev texinfo libglib2.0-dev xmlto qemu-utils upx libelf-dev autoconf automake libtool autopoint device-tree-compiler antlr3 gperf rsync
+          sudo -E apt-get -qq -o Acquire::Retries=5 install build-essential binutils bzip2 gawk gettext git libncurses5-dev libz-dev patch unzip zlib1g-dev subversion flex libssl-dev autoconf automake libtool rsync
           sudo -E apt-get -qq autoremove --purge
           sudo -E apt-get -qq clean
           sudo ln -s /usr/bin/python3 /usr/bin/python3.10 || true
@@ -261,12 +261,12 @@ jobs:
           echo "==== Last 200 lines of download log ===="
           tail -n 200 "$log" || true
 
-          # 1) 抓取最后一条 hash mismatch 信息
+          # 1) 鎶撳彇鏈€鍚庝竴鏉?hash mismatch 淇℃伅
           line="$(grep -E 'Hash of the local file .* does not match' "$log" | tail -n 1 || true)"
           echo "==== Mismatch line ===="
           echo "$line" || true
 
-          # 2) 从 mismatch 行里解析：本地文件路径、算出来的 hash、期望 hash
+          # 2) 浠?mismatch 琛岄噷瑙ｆ瀽锛氭湰鍦版枃浠惰矾寰勩€佺畻鍑烘潵鐨?hash銆佹湡鏈?hash
           file_path="$(echo "$line" | sed -n 's/.*Hash of the local file \([^ ]*\) does not match.*/\1/p')"
           local_hash="$(echo "$line" | sed -n 's/.*file: \([0-9a-f]\{64\}\), requested.*/\1/p')"
           req_hash="$(echo "$line" | sed -n 's/.*requested: \([0-9a-f]\{64\}\).*/\1/p')"
@@ -275,7 +275,7 @@ jobs:
           echo "local_hash=${local_hash:-<empty>}"
           echo "req_hash=${req_hash:-<empty>}"
 
-          # 3) 从日志中找对应的 download.pl 命令行（里面带 URL base）
+          # 3) 浠庢棩蹇椾腑鎵惧搴旂殑 download.pl 鍛戒护琛岋紙閲岄潰甯?URL base锛?
           fn="$(basename "${file_path:-unknown}")"
           cmd="$(grep -F 'scripts/download.pl' "$log" | grep -F "\"$fn\"" | tail -n 1 || true)"
           echo "==== download.pl cmd ===="
@@ -285,7 +285,7 @@ jobs:
           echo "url_base=${url_base:-<empty>}"
           echo "url=${url_base}${fn}"
 
-          # 4) 打印 dl 目录现状（很多时候文件已被删除，但目录里可能残留部分文件）
+          # 4) 鎵撳嵃 dl 鐩綍鐜扮姸锛堝緢澶氭椂鍊欐枃浠跺凡琚垹闄わ紝浣嗙洰褰曢噷鍙兘娈嬬暀閮ㄥ垎鏂囦欢锛?
           echo "==== dl dir listing ===="
           if [ -n "${file_path:-}" ]; then
             ls -lah "$(dirname "$file_path")" || true
@@ -293,7 +293,7 @@ jobs:
             ls -lah ~/openwrt-sdk/dl || true
           fi
 
-          # 5) 直接用 curl 重新下载一份到 /tmp，并输出 HTTP 头、文件类型、大小、sha256
+          # 5) 鐩存帴鐢?curl 閲嶆柊涓嬭浇涓€浠藉埌 /tmp锛屽苟杈撳嚭 HTTP 澶淬€佹枃浠剁被鍨嬨€佸ぇ灏忋€乻ha256
           if [ -n "${url_base:-}" ] && [ -n "${fn:-}" ]; then
             rm -f "/tmp/$fn" /tmp/dl.headers || true
             curl -fL --retry 5 --retry-connrefused --retry-delay 2 \
@@ -308,13 +308,13 @@ jobs:
             file "/tmp/$fn" || true
             sha256sum "/tmp/$fn" || true
 
-            # tar.gz 额外做个完整性检查
+            # tar.gz 棰濆鍋氫釜瀹屾暣鎬ф鏌?
             if echo "$fn" | grep -qE '\.tar\.gz$'; then
               gzip -t "/tmp/$fn" && echo "gzip OK" || echo "gzip BAD"
             fi
           fi
 
-          # 让 step 明确失败，便于你在 Actions UI 里一眼看到诊断输出
+          # 璁?step 鏄庣‘澶辫触锛屼究浜庝綘鍦?Actions UI 閲屼竴鐪肩湅鍒拌瘖鏂緭鍑?
           false
 
       - name: 'Restore ipk ccache from cache'
